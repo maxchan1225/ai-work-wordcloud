@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 對你的日常工作最大的幫助是什麼？</title>
+  <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans TC', '微軟正黑體', sans-serif;
+      background: linear-gradient(135deg, #0d0d1a 0%, #0a1628 50%, #0d2137 100%);
+      min-height: 100vh;
+      color: #fff;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 36px 20px 20px;
+    }
+    header .label {
+      font-size: 0.8rem;
+      letter-spacing: 4px;
+      color: #4fc3f7;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      font-size: clamp(1.3rem, 3.5vw, 2rem);
+      font-weight: 900;
+      line-height: 1.4;
+      background: linear-gradient(90deg, #4fc3f7, #a78bfa, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 1px;
+    }
+    .conn-bar {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: #555;
+    }
+    .dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #e94560;
+      margin-right: 5px;
+      vertical-align: middle;
+      animation: pulse 1.5s infinite;
+    }
+    .dot.live { background: #34d399; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+    /* ── 輸入區 ── */
+    .input-wrap {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px 20px 8px;
+      flex-wrap: wrap;
+    }
+    .input-wrap input {
+      flex: 1;
+      max-width: 400px;
+      padding: 13px 20px;
+      border-radius: 40px;
+      border: 2px solid #4fc3f733;
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      font-size: 1.05rem;
+      outline: none;
+      transition: border .2s;
+    }
+    .input-wrap input::placeholder { color: #555; }
+    .input-wrap input:focus { border-color: #4fc3f7; }
+    .input-wrap button {
+      padding: 13px 30px;
+      border-radius: 40px;
+      border: none;
+      background: linear-gradient(135deg, #4fc3f7, #0288d1);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      white-space: nowrap;
+    }
+    .input-wrap button:hover { opacity: .85; }
+    .input-wrap button:active { transform: scale(.97); }
+    .input-wrap button:disabled { opacity: .4; cursor: not-allowed; }
+
+    #status {
+      text-align: center;
+      font-size: .82rem;
+      color: #4fc3f7;
+      min-height: 20px;
+      padding: 4px 20px 10px;
+    }
+
+    /* ── 文字雲 ── */
+    .cloud-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 6px 20px 16px;
+    }
+    #canvas-box {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(79,195,247,0.12);
+      border-radius: 20px;
+      overflow: hidden;
+      width: min(960px, 96vw);
+      aspect-ratio: 16/9;
+      position: relative;
+    }
+    #wc { width: 100%; height: 100%; }
+    #hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    /* ── 統計列 ── */
+    .stats {
+      text-align: center;
+      font-size: .8rem;
+      color: #444;
+      padding: 4px 0 28px;
+    }
+    .stats b { color: #4fc3f7; }
+
+    /* ── 熱門詞排行 ── */
+    .top-bar {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 0 20px 28px;
+    }
+    .chip {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: .82rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .2s;
+    }
+    .chip .rank { color: #a78bfa; font-weight: bold; font-size: .75rem; }
+    .chip .cnt  { color: #34d399; font-size: .72rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="label">✦ 即時文字雲 ✦</div>
+  <h1>AI 對你的日常工作<br>最大的幫助是什麼？</h1>
+  <div class="conn-bar"><span class="dot" id="dot"></span><span id="cs">連線中…</span></div>
+</header>
+
+<div class="input-wrap">
+  <input id="inp" type="text" placeholder="輸入一個詞（例：省時、整理資料）" maxlength="20" autocomplete="off">
+  <button id="btn">送出</button>
+</div>
+<div id="status"></div>
+
+<div class="cloud-wrap">
+  <div id="canvas-box">
+    <canvas id="wc"></canvas>
+    <div id="hint">等待大家輸入…</div>
+  </div>
+</div>
+<div class="stats">共 <b id="tc">0</b> 筆 ／ <b id="uc">0</b> 個不重複詞</div>
+
+<div class="top-bar" id="top-bar"></div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp }   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey           : "AIzaSyB0HXQdfKtMH5t480kmAo3u-1emjCuiJvE",
+  authDomain       : "teacherstudy-ac70b.firebaseapp.com",
+  projectId        : "teacherstudy-ac70b",
+  storageBucket    : "teacherstudy-ac70b.firebasestorage.app",
+  messagingSenderId: "1028149564309",
+  appId            : "1:1028149564309:web:25f04802c852cc9bed5c9c"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+const COL = "ai_work_help";
+
+const inp    = document.getElementById("inp");
+const btn    = document.getElementById("btn");
+const statEl = document.getElementById("status");
+const canvas = document.getElementById("wc");
+const box    = document.getElementById("canvas-box");
+const hint   = document.getElementById("hint");
+const tcEl   = document.getElementById("tc");
+const ucEl   = document.getElementById("uc");
+const topBar = document.getElementById("top-bar");
+const dot    = document.getElementById("dot");
+const csEl   = document.getElementById("cs");
+
+// Canvas 尺寸
+function resize() { canvas.width = box.clientWidth; canvas.height = box.clientHeight; }
+resize();
+window.addEventListener("resize", () => { resize(); renderCloud(); });
+
+// 送出
+async function submit() {
+  const w = inp.value.trim().replace(/\s+/g,"");
+  if (!w) return;
+  btn.disabled = true;
+  statEl.textContent = "送出中…";
+  try {
+    await addDoc(collection(db, COL), { word: w, created_at: serverTimestamp() });
+    inp.value = "";
+    statEl.textContent = `✅ 「${w}」已送出！`;
+    setTimeout(() => statEl.textContent = "", 2200);
+  } catch(e) {
+    statEl.textContent = "❌ 送出失敗，請重試";
+    console.error(e);
+  }
+  btn.disabled = false;
+  inp.focus();
+}
+btn.addEventListener("click", submit);
+inp.addEventListener("keydown", e => e.key === "Enter" && submit());
+
+// 顏色
+const PALETTE = ["#4fc3f7","#a78bfa","#34d399","#fb923c","#f472b6","#facc15","#60a5fa","#a3e635"];
+let colorIdx = 0;
+function nextColor() { return PALETTE[colorIdx++ % PALETTE.length]; }
+
+// 文字雲
+let wordMap = {};
+let timer = null;
+
+function renderCloud() {
+  const entries = Object.entries(wordMap);
+  hint.style.display = entries.length ? "none" : "flex";
+  if (!entries.length) return;
+  colorIdx = 0;
+  const maxC = Math.max(...entries.map(([,c])=>c));
+  const list = entries.map(([w,c]) => [
+    w, Math.round(14 + (c/maxC) * (canvas.width / 7))
+  ]);
+  WordCloud(canvas, {
+    list,
+    gridSize     : Math.round(canvas.width / 55),
+    weightFactor : 1,
+    fontFamily   : "'Noto Sans TC','微軟正黑體',sans-serif",
+    color        : nextColor,
+    rotateRatio  : 0.25,
+    rotationSteps: 2,
+    backgroundColor: "transparent",
+    shuffle      : true,
+  });
+}
+
+function renderTopBar(sorted) {
+  const top = sorted.slice(0,8);
+  topBar.innerHTML = top.map(([w,c],i) =>
+    `<div class="chip"><span class="rank">#${i+1}</span>${w}<span class="cnt">×${c}</span></div>`
+  ).join("");
+}
+
+// 即時監聽
+onSnapshot(collection(db, COL), snap => {
+  dot.className = "dot live";
+  csEl.textContent = "即時更新中";
+  wordMap = {};
+  snap.forEach(d => {
+    const w = (d.data().word||"").trim();
+    if (w) wordMap[w] = (wordMap[w]||0) + 1;
+  });
+  const sorted = Object.entries(wordMap).sort((a,b)=>b[1]-a[1]);
+  tcEl.textContent = snap.size;
+  ucEl.textContent = sorted.length;
+  renderTopBar(sorted);
+  clearTimeout(timer);
+  timer = setTimeout(renderCloud, 300);
+}, err => {
+  csEl.textContent = "連線失敗";
+  console.error(err);
+});
+</script>
+</body>
+</html>
